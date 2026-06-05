@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Pro Racing Simulator | 3D Car Game with AI, Weather & Telemetry</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+        }
+        /* HUD Styles */
+        .hud-panel {
+            position: absolute;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(8px);
+            border-radius: 12px;
+            padding: 10px 18px;
+            color: white;
+            font-weight: bold;
+            z-index: 20;
+            pointer-events: none;
+            border-left: 3px solid #ff5500;
+            font-family: monospace;
+        }
+        #top-left {
+            top: 20px;
+            left: 20px;
+        }
+        #top-right {
+            top: 20px;
+            right: 20px;
+            text-align: right;
+            border-left: none;
+            border-right: 3px solid #00aaff;
+        }
+        #bottom-left {
+            bottom: 20px;
+            left: 20px;
+            font-size: 12px;
+            pointer-events: auto;
+            background: rgba(0,0,0,0.85);
+        }
+        #speedometer {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            background: rgba(0,0,0,0.85);
+            padding: 12px 28px;
+            border-radius: 30px;
+            font-family: 'Digital', monospace;
+            font-size: 32px;
+            font-weight: bold;
+            text-align: center;
+            border: 2px solid #0af;
+            box-shadow: 0 0 20px rgba(0,170,255,0.3);
+            z-index: 20;
+            pointer-events: none;
+            color: #0ff;
+            letter-spacing: 2px;
+        }
+        .small-unit {
+            font-size: 16px;
+            color: #ccc;
+        }
+        button {
+            background: #222;
+            color: white;
+            border: 1px solid #ffaa33;
+            padding: 6px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            font-family: inherit;
+            transition: 0.2s;
+            margin: 4px;
+            pointer-events: auto;
+        }
+        button:hover {
+            background: #ff8800;
+            color: black;
+            border-color: white;
+        }
+        .option-group {
+            display: inline-block;
+            margin: 0 8px;
+        }
+        select {
+            background: #111;
+            color: #ffaa44;
+            border: 1px solid #ffaa44;
+            border-radius: 16px;
+            padding: 5px 10px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: monospace;
+        }
+        .race-info {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        .small-text {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        #finish-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #000000dd, #1a1a2eee);
+            backdrop-filter: blur(15px);
+            color: gold;
+            font-size: 48px;
+            font-weight: bold;
+            padding: 25px 50px;
+            border-radius: 60px;
+            border: 3px solid gold;
+            text-align: center;
+            z-index: 100;
+            white-space: nowrap;
+            pointer-events: none;
+            transition: 0.3s;
+            font-family: monospace;
+        }
+        .hidden {
+            display: none;
+        }
+        .telemetry {
+            font-family: monospace;
+            font-size: 11px;
+            line-height: 1.4;
+            color: #0f0;
+            margin-top: 5px;
+        }
+        @media (max-width: 700px) {
+            .race-info { font-size: 18px; }
+            #speedometer { font-size: 22px; padding: 8px 16px; }
+            button, select { font-size: 10px; padding: 4px 8px; }
+            .hud-panel { padding: 6px 12px; }
+            #finish-message { font-size: 28px; padding: 15px 30px; white-space: nowrap; }
+        }
+    </style>
+</head>
+<body>
+    <div id="top-left" class="hud-panel">
+        🏁 <span id="race-mode-label">TIME TRIAL</span><br>
+        <span id="lap-counter">LAP 0 / 3</span>
+        <div id="best-lap" class="small-text">BEST: --:--:--</div>
+    </div>
+    <div id="top-right" class="hud-panel">
+       ⏱️ <span id="lap-timer">0.00</span> s<br>
+        🥇 <span id="ai-position">AI AHEAD</span>
+    </div>
+    <div id="speedometer">
+        <span id="speed-val">0</span> <span class="small-unit">km/h</span><br>
+        <span style="font-size: 12px;" id="gear-display">N</span>
+    </div>
+    <div id="bottom-left" class="hud-panel">
+        <div style="margin-bottom: 5px;">🎮 PRO OPTIONS</div>
+        <div>
+            <span class="option-group">🌦️ WEATHER: 
+                <select id="weather-select">
+                    <option value="clear">☀️ Clear</option>
+                    <option value="rain">🌧️ Rain</option>
+                    <option value="fog">🌫️ Fog</option>
+                </select>
+            </span>
+            <span class="option-group">🏎️ MODE:
+                <select id="game-mode">
+                    <option value="time">⏱️ Time Trial</option>
+                    <option value="race">🏆 Race (AI)</option>
+                </select>
+            </span>
+            <button id="reset-race-btn">🔄 RESET RACE</button>
+            <button id="camera-btn">🎥 CAMERA</button>
+        </div>
+        <div id="telemetry" class="telemetry">✨ Throttle: 0% | Steer: 0 | Drift: 0</div>
+    </div>
+    <div id="finish-message" class="hidden">🏆 RACE COMPLETE! 🏆</div>
+
+    <!-- Import Three.js -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- Setup Scene ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x071a3b);
+        scene.fog = new THREE.FogExp2(0x071a3b, 0.006);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+        
+        // --- Cameras ---
+        let cameraMode = 'follow';
+        const mainCamera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const topCamera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
+        topCamera.position.set(0, 22, 0);
+        let activeCamera = mainCamera;
+        
+        // --- Lighting & Weather ---
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+        const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.3);
+        sunLight.position.set(10, 20, 5);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        scene.add(sunLight);
+        const fillLight = new THREE.PointLight(0x4466cc, 0.5);
+        fillLight.position.set(0, -2, 0);
+        scene.add(fillLight);
+        
+        // Weather effects
+        let rainParticles = null;
+        let fogIntensity = 0.008;
+        function updateWeather(weather) {
+            if (weather === 'rain') {
+                if (rainParticles) scene.remove(rainParticles);
+                const rainGeo = new THREE.BufferGeometry();
+                const rainCount = 800;
+                const rainPos = [];
+                for (let i = 0; i < rainCount; i++) {
+                    rainPos.push((Math.random() - 0.5) * 70);
+                    rainPos.push(Math.random() * 20);
+                    rainPos.push((Math.random() - 0.5) * 70);
+                }
+                rainGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(rainPos), 3));
+                const rainMat = new THREE.PointsMaterial({ color: 0x88aaff, size: 0.08, transparent: true, opacity: 0.6 });
+                rainParticles = new THREE.Points(rainGeo, rainMat);
+                scene.add(rainParticles);
+                scene.fog.color.setHex(0x557799);
+                scene.background.setHex(0x557799);
+                sunLight.intensity = 0.6;
+            } else if (weather === 'fog') {
+                if (rainParticles) scene.remove(rainParticles);
+                scene.fog = new THREE.FogExp2(0x88aacc, 0.025);
+                scene.background.setHex(0x88aacc);
+                sunLight.intensity = 0.7;
+            } else {
+                if (rainParticles) scene.remove(rainParticles);
+                scene.fog = new THREE.FogExp2(0x071a3b, 0.008);
+                scene.background.setHex(0x071a3b);
+                sunLight.intensity = 1.3;
+            }
+        }
+        document.getElementById('weather-select').addEventListener('change', (e) => updateWeather(e.target.value));
+        
+        // --- Track Construction (Professional Layout) ---
+        const radius = 13;
+        const innerBound = radius - 2.6;
+        const outerBound = radius + 3.4;
+        // Ground
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ color: 0x1a1e2a, roughness: 0.8 }));
+        ground.rotation.x = -Math.PI/2;
+        ground.position.y = -0.2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        // Track markings
+        const trackLineMat = new THREE.LineBasicMaterial({ color: 0xffaa66 });
+        const innerPoints = [], outerPoints = [];
+        for (let i = 0; i <= 120; i++) {
+            const a = (i/120)*Math.PI*2;
+            innerPoints.push(new THREE.Vector3(Math.cos(a)*(radius-1.7), 0.05, Math.sin(a)*(radius-1.7)));
+            outerPoints.push(new THREE.Vector3(Math.cos(a)*(radius+1.7), 0.05, Math.sin(a)*(radius+1.7)));
+        }
+        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(innerPoints), trackLineMat));
+        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(outerPoints), trackLineMat));
+        
+        // Finish line
+        const finishX = radius, finishZ = 0;
+        const finishStrip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 2.5), new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x441100 }));
+        finishStrip.position.set(finishX, 0.08, finishZ);
+        scene.add(finishStrip);
+        
+        // Decorative trees & barriers
+        for (let ang = 0; ang < Math.PI*2; ang += Math.PI/9) {
+            const treePos = (r) => [Math.cos(ang)*r, Math.sin(ang)*r];
+            const addTree = (x,z) => {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.6,1.2,6), new THREE.MeshStandardMaterial({ color: 0x8B5A2B }));
+                trunk.position.set(x,0,z); trunk.castShadow=true;
+                const foliage = new THREE.Mesh(new THREE.ConeGeometry(0.8,1.4,6), new THREE.MeshStandardMaterial({ color: 0x5a9e4e }));
+                foliage.position.set(x,1.0,z); foliage.castShadow=true;
+                scene.add(trunk); scene.add(foliage);
+            };
+            addTree(Math.cos(ang)*(radius+3.2), Math.sin(ang)*(radius+3.2));
+            addTree(Math.cos(ang+0.2)*(radius-3.0), Math.sin(ang+0.2)*(radius-3.0));
+        }
+        
+        // --- Player Car ---
+        const carGroup = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.38, 1.85), new THREE.MeshStandardMaterial({ color: 0xdd2e44, metalness: 0.75 }));
+        body.position.y=0.22; body.castShadow=true;
+        carGroup.add(body);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.26,0.92), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+        roof.position.set(0,0.48,-0.2); carGroup.add(roof);
+        const wheelGeo = new THREE.CylinderGeometry(0.29,0.29,0.26,16);
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.5 });
+        [[-0.6,0.12,-0.8],[0.6,0.12,-0.8],[-0.6,0.12,0.75],[0.6,0.12,0.75]].forEach(pos => {
+            const w = new THREE.Mesh(wheelGeo, wheelMat);
+            w.rotation.z = Math.PI/2; w.position.set(pos[0], pos[1], pos[2]); w.castShadow=true;
+            carGroup.add(w);
+        });
+        scene.add(carGroup);
+        
+        // --- AI Opponent Car (Professional) ---
+        const aiGroup = new THREE.Group();
+        const aiBody = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.36, 1.8), new THREE.MeshStandardMaterial({ color: 0x33aaff, metalness: 0.7 }));
+        aiBody.position.y=0.2; aiGroup.add(aiBody);
+        const aiRoof = new THREE.Mesh(new THREE.BoxGeometry(0.68,0.24,0.88), new THREE.MeshStandardMaterial({ color: 0x224466 }));
+        aiRoof.position.set(0,0.45,-0.18); aiGroup.add(aiRoof);
+        [[-0.55,0.1,-0.75],[0.55,0.1,-0.75],[-0.55,0.1,0.7],[0.55,0.1,0.7]].forEach(pos => {
+            const w = new THREE.Mesh(wheelGeo, wheelMat);
+            w.rotation.z = Math.PI/2; w.position.set(pos[0], pos[1], pos[2]); w.castShadow=true;
+            aiGroup.add(w);
+        });
+        scene.add(aiGroup);
+        
+        // --- Game State ---
+        let carSpeed = 0, carAngle = 0, carPos = new THREE.Vector3(0,0.15,0);
+        let aiPos = new THREE.Vector3(-1.5,0.15,0), aiAngle = 0, aiSpeed = 0;
+        let currentLap = 0, totalLaps = 3, raceFinished = false;
+        let lapTrigger = false, aiLapTrigger = false;
+        let currentLapTime = 0, bestLapTime = Infinity, lastLapTime = 0;
+        let gameMode = 'time'; // 'time' or 'race'
+        let lapTimerRunning = true;
+        
+        // UI Elements
+        const modeSelect = document.getElementById('game-mode');
+        const resetBtn = document.getElementById('reset-race-btn');
+        const lapCounterDiv = document.getElementById('lap-counter');
+        const lapTimerDiv = document.getElementById('lap-timer');
+        const bestLapDiv = document.getElementById('best-lap');
+        const aiPosSpan = document.getElementById('ai-position');
+        const finishMsg = document.getElementById('finish-message');
+        
+        function resetRace() {
+            raceFinished = false;
+            currentLap = 0;
+            lapTrigger = false;
+            aiLapTrigger = false;
+            currentLapTime = 0;
+            lapTimerRunning = true;
+            carSpeed = 0; carAngle = 0; carPos.set(0,0.15,0);
+            aiSpeed = 8; aiAngle = 0; aiPos.set(-1.5,0.15,0);
+            carGroup.position.copy(carPos);
+            carGroup.rotation.y = carAngle;
+            aiGroup.position.copy(aiPos);
+            aiGroup.rotation.y = aiAngle;
+            finishMsg.classList.add('hidden');
+            updateLapUI();
+            if (gameMode === 'race') aiSpeed = 6;
+        }
+        
+        function updateLapUI() {
+            lapCounterDiv.innerText = `LAP ${currentLap} / ${totalLaps}`;
+            if (bestLapTime !== Infinity) {
+                let bestSec = (bestLapTime % 60).toFixed(2);
+                let bestMin = Math.floor(bestLapTime / 60);
+                bestLapDiv.innerText = `BEST: ${bestMin}:${bestSec.padStart(5,'0')}`;
+            } else bestLapDiv.innerText = `BEST: --:--:--`;
+        }
+        
+        function finishRace() {
+            raceFinished = true;
+            lapTimerRunning = false;
+            finishMsg.classList.remove('hidden');
+            if(gameMode === 'race') aiPosSpan.innerText = "🏆 FINISH";
+        }
+        
+        function checkFinishCrossing(pos, angleRad, isAI = false) {
+            if (raceFinished) return false;
+            const normAngle = Math.atan2(pos.z, pos.x);
+            let angleDeg = normAngle < 0 ? normAngle + Math.PI*2 : normAngle;
+            const nearFinish = (angleDeg < 0.4) || (angleDeg > (Math.PI*2 - 0.4));
+            if (nearFinish && !(isAI ? aiLapTrigger : lapTrigger)) {
+                if (isAI) aiLapTrigger = true;
+                else lapTrigger = true;
+                if (!isAI && !raceFinished) {
+                    if (currentLap < totalLaps) {
+                        if (currentLap > 0) {
+                            lastLapTime = currentLapTime;
+                            if (currentLapTime < bestLapTime) bestLapTime = currentLapTime;
+                            updateLapUI();
+                        }
+                        currentLap++;
+                        currentLapTime = 0;
+                        updateLapUI();
+                        if (currentLap >= totalLaps) finishRace();
+                    }
+                }
+                return true;
+            }
+            if (!nearFinish && (isAI ? aiLapTrigger : lapTrigger)) {
+                if (isAI) aiLapTrigger = false;
+                else lapTrigger = false;
+            }
+            return false;
+        }
+        
+        // Keyboard
+        const keys = { ArrowUp:false, ArrowDown:false, ArrowLeft:false, ArrowRight:false, w:false, s:false, a:false, d:false };
+        window.addEventListener('keydown', (e) => {
+            if(raceFinished && e.key!=='r' && e.key!=='R') return;
+            const k = e.key;
+            if(k==='ArrowUp') keys.ArrowUp=true;
+            if(k==='ArrowDown') keys.ArrowDown=true;
+            if(k==='ArrowLeft') keys.ArrowLeft=true;
+            if(k==='ArrowRight') keys.ArrowRight=true;
+            if(k==='w'||k==='W') keys.w=true;
+            if(k==='s'||k==='S') keys.s=true;
+            if(k==='a'||k==='A') keys.a=true;
+            if(k==='d'||k==='D') keys.d=true;
+            if(k==='r'||k==='R') resetRace();
+            if(k==='c'||k==='C') cycleCamera();
+        });
+        window.addEventListener('keyup', (e) => {
+            const k = e.key;
+            if(k==='ArrowUp') keys.ArrowUp=false;
+            if(k==='ArrowDown') keys.ArrowDown=false;
+            if(k==='ArrowLeft') keys.ArrowLeft=false;
+            if(k==='ArrowRight') keys.ArrowRight=false;
+            if(k==='w'||k==='W') keys.w=false;
+            if(k==='s'||k==='S') keys.s=false;
+            if(k==='a'||k==='A') keys.a=false;
+            if(k==='d'||k==='D') keys.d=false;
+        });
+        
+        function getThrottle() { if(raceFinished) return 0;
+            let f = (keys.ArrowUp||keys.w)?1:0, b = (keys.ArrowDown||keys.s)?1:0; return f-b; }
+        function getSteer() { if(raceFinished) return 0;
+            let l = (keys.ArrowLeft||keys.a)?1:0, r = (keys.ArrowRight||keys.d)?1:0; return r-l; }
+        
+        function applyBoundary(pos) {
+            const d = Math.hypot(pos.x, pos.z);
+            if(d > outerBound) { let a=Math.atan2(pos.z,pos.x); pos.x=Math.cos(a)*(outerBound-0.4); pos.z=Math.sin(a)*(outerBound-0.4); return true; }
+            if(d < innerBound) { let a=Math.atan2(pos.z,pos.x); pos.x=Math.cos(a)*(innerBound+0.5); pos.z=Math.sin(a)*(innerBound+0.5); return true; }
+            return false;
+        }
+        
+        // AI Logic: follows track, dynamic speed
+        function updateAI(delta) {
+            if(raceFinished || gameMode !== 'race') { aiSpeed = 0; return; }
+            const targetSpeed = 18 + Math.sin(Date.now() * 0.002) * 1.5;
+            aiSpeed += (targetSpeed - aiSpeed) * 0.05 * delta * 20;
+            aiSpeed = Math.min(24, Math.max(9, aiSpeed));
+            const targetAngle = Math.atan2(aiPos.z, aiPos.x);
+            let angleDiff = targetAngle - aiAngle;
+            while(angleDiff > Math.PI) angleDiff -= Math.PI*2;
+            while(angleDiff < -Math.PI) angleDiff += Math.PI*2;
+            aiAngle += angleDiff * 3.5 * delta;
+            const move = aiSpeed * delta;
+            aiPos.x += Math.sin(aiAngle) * move;
+            aiPos.z += Math.cos(aiAngle) * move;
+            applyBoundary(aiPos);
+            aiGroup.position.copy(aiPos);
+            aiGroup.rotation.y = aiAngle;
+            checkFinishCrossing(aiPos, aiAngle, true);
+        }
+        
+        // Timer & Telemetry
+        let lastTimestamp = 0;
+        let driftIntensity = 0;
+        
+        function cycleCamera() {
+            if(cameraMode === 'follow') { cameraMode='top'; activeCamera=topCamera; document.getElementById('camera-btn').innerHTML='📷 TOP'; }
+            else if(cameraMode === 'top') { cameraMode='chase'; activeCamera=mainCamera; document.getElementById('camera-btn').innerHTML='🎥 CHASE'; }
+            else { cameraMode='follow'; activeCamera=mainCamera; document.getElementById('camera-btn').innerHTML='🎥 FOLLOW'; }
+        }
+        
+        // Speed label
+        const speedDiv = document.createElement('div');
+        speedDiv.textContent = '🏎️';
+        speedDiv.style.cssText = 'background:black;padding:2px 8px;border-radius:20px;color:white;font-size:14px';
+        const carLabel = new CSS2DObject(speedDiv);
+        carGroup.add(carLabel); carLabel.position.set(0,0.7,0);
+        
+        // Animation Loop
+        let prevTime = performance.now();
+        function animate() {
+            const now = performance.now();
+            let delta = Math.min(0.033, (now - prevTime)/1000);
+            prevTime = now;
+            
+            if(!raceFinished) {
+                // Player physics
+                const throttle = getThrottle();
+                let targetSpd = carSpeed;
+                if(throttle !== 0) targetSpd += throttle * 1.4 * delta * 7;
+                else targetSpd *= (1 - delta * 1.6);
+                targetSpd = Math.min(32, Math.max(-14, targetSpd));
+                carSpeed = targetSpd;
+                const steer = getSteer();
+                let turnFactor = 2.0 * (Math.abs(carSpeed)/28) * 1.4;
+                carAngle += steer * turnFactor * delta * 4.2;
+                const moveDist = carSpeed * delta;
+                carPos.x += Math.sin(carAngle) * moveDist;
+                carPos.z += Math.cos(carAngle) * moveDist;
+                applyBoundary(carPos);
+                carGroup.position.copy(carPos);
+                carGroup.rotation.y = carAngle;
+                carGroup.rotation.z = -steer * 0.12 * (Math.abs(carSpeed)/22);
+                driftIntensity = Math.abs(steer) * (Math.abs(carSpeed)/20);
+                // Update Telemetry UI
+                document.getElementById('telemetry').innerHTML = `⚙️ Throttle: ${Math.floor(Math.abs(throttle)*100)}% | Steer: ${steer.toFixed(1)} | Drift: ${driftIntensity.toFixed(1)}`;
+                // Speed display & gear
+                let spdKmh = Math.abs(carSpeed * 3.6);
+                document.getElementById('speed-val').innerText = Math.floor(spdKmh);
+                let gear = carSpeed > 0 ? (carSpeed>22?4:carSpeed>14?3:carSpeed>6?2:1) : (carSpeed<-4? 'R':'N');
+                document.getElementById('gear-display').innerText = gear;
+                if(Math.abs(steer)>0.5 && Math.abs(carSpeed)>12) speedDiv.style.background = '#ff5500';
+                else speedDiv.style.background = '#111';
+                // Lap timer
+                if(lapTimerRunning && currentLap < totalLaps) {
+                    currentLapTime += delta;
+                    lapTimerDiv.innerText = currentLapTime.toFixed(2);
+                }
+                checkFinishCrossing(carPos, carAngle, false);
+                // Race mode AI update
+                updateAI(delta);
+                // AI vs Player Position Display
+                if(gameMode === 'race' && !raceFinished) {
+                    let angleDiffPlayer = Math.atan2(carPos.z, carPos.x);
+                    let angleDiffAI = Math.atan2(aiPos.z, aiPos.x);
+                    let diff = (angleDiffAI - angleDiffPlayer) % (Math.PI*2);
+                    if(diff < 0) diff += Math.PI*2;
+                    if(diff < 0.5) aiPosSpan.innerText = "🏁 AI AHEAD";
+                    else if(diff > Math.PI - 0.5) aiPosSpan.innerText = "🏎️ YOU LEAD";
+                    else aiPosSpan.innerText = "⚔️ CLOSE RACE";
+                } else aiPosSpan.innerText = "⏱️ TIME TRIAL";
+            } else {
+                document.getElementById('speed-val').innerText = "0";
+                speedDiv.textContent = "🏆 WIN";
+            }
+            
+            // Camera movement
+            if(cameraMode === 'follow') {
+                let offset = new THREE.Vector3(-Math.sin(carAngle)*4.8, 2.6, -Math.cos(carAngle)*6.2);
+                mainCamera.position.lerp(carPos.clone().add(offset), 0.09);
+                mainCamera.lookAt(carPos);
+            } else if(cameraMode === 'chase') {
+                let offset = new THREE.Vector3(-Math.sin(carAngle)*3.2, 1.7, -Math.cos(carAngle)*3.9);
+                mainCamera.position.lerp(carPos.clone().add(offset), 0.12);
+                mainCamera.lookAt(carPos);
+            } else if(cameraMode === 'top') {
+                topCamera.position.set(carPos.x, 20, carPos.z);
+                topCamera.lookAt(carPos);
+            }
+            
+            // Rain animation
+            if(rainParticles && document.getElementById('weather-select').value === 'rain') {
+                const positions = rainParticles.geometry.attributes.position.array;
+                for(let i=0;i<positions.length/3;i++) {
+                    positions[i*3+1] -= 0.12;
+                    if(positions[i*3+1] < 0) positions[i*3+1] = 18;
+                    positions[i*3] += (Math.random()-0.5)*0.08;
+                    positions[i*3+2] += (Math.random()-0.5)*0.08;
+                }
+                rainParticles.geometry.attributes.position.needsUpdate = true;
+            }
+            
+            renderer.render(scene, activeCamera);
+            labelRenderer.render(scene, activeCamera);
+            requestAnimationFrame(animate);
+        }
+        
+        modeSelect.addEventListener('change', (e) => {
+            gameMode = e.target.value;
+            document.getElementById('race-mode-label').innerText = gameMode === 'time' ? "TIME TRIAL" : "RACE MODE (AI)";
+            resetRace();
+            if(gameMode === 'race') aiSpeed = 7;
+            else aiSpeed = 0;
+        });
+        resetBtn.addEventListener('click', resetRace);
+        document.getElementById('camera-btn').addEventListener('click', cycleCamera);
+        
+        resetRace();
+        updateWeather('clear');
+        animate();
+        window.addEventListener('resize', () => {
+            mainCamera.aspect = window.innerWidth/window.innerHeight;
+            mainCamera.updateProjectionMatrix();
+            topCamera.aspect = window.innerWidth/window.innerHeight;
+            topCamera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
